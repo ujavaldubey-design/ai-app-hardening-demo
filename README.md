@@ -1,32 +1,35 @@
-# FastStack Digital — AI-App Hardening Proof Demo (Before vs. After)
+# FastStack Digital — Reference Hardening Implementation & Security Demo
 
-A realistic, zero-dependency reference repository showing the exact security and reliability fixes FastStack Digital applies when hardening production-blocked **Lovable, Bolt, v0, and Replit** applications.
+A concise, zero-dependency **Reference Hardening Implementation & Security Demo** illustrating common before/after security and reliability patterns for **Lovable, Bolt, v0, and Replit** prototypes moving toward production.
+
+> **Note:** This repository is a standalone reference demo using synthetic data and mocked callbacks — not a live customer codebase.
 
 ## Directory Structure
 
 ```text
-FastStack_Proof_Demo/
+ai-app-hardening-demo/
 ├── before-vulnerable/
-│   ├── supabase_schema.sql      # RLS disabled, users can escalate plan
-│   └── api_handlers.js          # Exposed VITE_ service_role key, unsigned webhook, client pricing
+│   ├── supabase_schema.sql      # Illustrative insecure schema (RLS disabled)
+│   └── api_handlers.js          # Illustrative insecure handler patterns
 ├── after-hardened/
-│   ├── supabase_rls_hardened.sql # Strict RLS + owner policies + column-level revoke
-│   ├── security_hardened.mjs     # Server-only secrets, authoritative pricing, Stripe HMAC + idempotency, redacted logger
-│   └── smoke.test.mjs            # 5 automated Node smoke tests
+│   ├── supabase_rls_hardened.sql # Strict RLS + owner policies + column-level UPDATE grant (name only)
+│   ├── security_hardened.mjs     # Server-only secrets, authoritative pricing, multi-v1 Stripe HMAC, post-success idempotency, redacted logger
+│   └── smoke.test.mjs            # 8 automated Node smoke tests
 ├── README.md
 └── 3MIN_WALKTHROUGH_SCRIPT.md
 ```
 
-## Key Before → After Fixes
+## Key Before → After Reference Fixes
 
-| Vulnerability | Before (Vulnerable Prototype) | After (Hardened Production Pattern) |
+| Vulnerability | Before (Vulnerable Prototype) | After (Reference Hardened Pattern) |
 | --- | --- | --- |
-| **Database Isolation** | RLS disabled on `workspaces` and `invoices` | RLS enabled on every table with `auth.uid()` owner policies and `revoke update (plan, stripe_customer_id)` |
+| **Database Isolation** | RLS disabled on `workspaces` and `invoices` | RLS enabled with `auth.uid()` owner policies; `REVOKE UPDATE ON public.workspaces FROM anon, authenticated;` + `GRANT UPDATE (name)` only |
 | **Secret Hygiene** | `VITE_SUPABASE_SERVICE_ROLE_KEY` bundled in browser | `requireServerEnv()` blocks `VITE_`/`NEXT_PUBLIC_`/`PUBLIC_` prefixes and fails closed |
-| **Payment Verification** | Trusts raw JSON event without signature check | Constant-time `verifyStripeSignature()` (HMAC-SHA256 + 5-min replay tolerance + `seenEvents` idempotency) |
-| **Pricing & Admin Trust** | Trusts `amountCents` and `isAdmin` from request body | `buildAuthoritativeCheckout()` ignores client totals and computes price strictly from `PLAN_CATALOG` |
+| **Payment Verification** | Trusts raw JSON event without signature check | Constant-time `verifyStripeSignature()` parses all `v1` signatures (safe key rotation) + 5-min replay tolerance |
+| **Checkout Integrity** | Trusts client `amountCents`, `isAdmin`, or unpaid events | `buildAuthoritativeCheckout()` resolves catalog prices; webhook validates `payment_status === 'paid'`, amount, and currency |
+| **Retry-Safe Idempotency** | Marks event processed before write completes | Records event ID strictly **after** `onUpgradePlan()` succeeds via injected durable store callbacks |
 | **Observability** | Silent `catch (e) { return { ok: false }; }` | Structured JSON logger (`logEvent`) redacting `password`, `secret`, `token`, `email`, and `service_role` |
-| **Testing** | Zero tests | 5 passing `node:test` smoke tests |
+| **Testing** | Zero tests | 8 passing `node:test` smoke tests |
 
 ## Run Smoke Tests Locally
 
@@ -37,5 +40,5 @@ node --test after-hardened/smoke.test.mjs
 ---
 
 Built by **Pratyush Dubey** — Founder & Lead Systems Architect, **FastStack Digital** (Surat, India).
-- Global Track & AI-App Rescue: https://faststack-digital.pages.dev/rescue
-- Pillar Guide: https://faststack-digital.pages.dev/guides/vibe-coding-cleanup-checklist.html
+- Global Track & AI-App Rescue: https://faststackdigital.com/rescue
+- Pillar Guide: https://faststackdigital.com/guides/vibe-coding-cleanup-checklist.html

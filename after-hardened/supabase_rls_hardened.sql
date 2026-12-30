@@ -49,8 +49,9 @@ create policy "workspaces_update_name_own"
   using (auth.uid() = owner_id)
   with check (auth.uid() = owner_id);
 
--- Prevent authenticated users from escalating their own billing plan
-revoke update (plan, stripe_customer_id) on public.workspaces from authenticated, anon;
+-- Prevent authenticated/anon users from escalating plan/billing columns; allow updating ONLY name
+revoke update on public.workspaces from anon, authenticated;
+grant update (name) on public.workspaces to authenticated;
 
 -- 3. Strict owner-only read for invoices (writes reserved for verified server webhook)
 drop policy if exists "invoices_select_own" on public.invoices;
